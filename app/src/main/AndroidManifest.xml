@@ -87,6 +87,7 @@
 
         <activity
             android:name=".AppPickerActivity"
+            android:windowSoftInputMode="adjustResize"
             android:exported="false" />
 
         <!-- 自动更新：后台定时检查 + 接收系统安装器的结果 -->

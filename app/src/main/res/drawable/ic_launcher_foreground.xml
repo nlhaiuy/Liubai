@@ -9,7 +9,7 @@
         android:pathData="M31,32h46a9,9 0 0 1 9,9v26a9,9 0 0 1 -9,9h-46a9,9 0 0 1 -9,-9v-26a9,9 0 0 1 9,-9z" />
     <!-- 中间的视频画面 -->
     <path
-        android:fillColor="#5B84FF"
+        android:fillColor="#C93422"
         android:pathData="M40,32h28v44h-28z" />
     <!-- 播放键 -->
     <path
