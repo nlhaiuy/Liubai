@@ -43,7 +43,7 @@ object AutoMode {
 
     fun isMaster(c: Context) = c.prefs.getBoolean(Prefs.MASTER, false)
     fun isWhitelist(c: Context) = c.prefs.getBoolean(Prefs.WHITELIST, true)
-    fun isPlayOnly(c: Context) = c.prefs.getBoolean(Prefs.PLAY_ONLY, false)
+    fun isPlayOnly(c: Context) = c.prefs.getBoolean(Prefs.PLAY_ONLY, true)
 
     fun setMaster(c: Context, on: Boolean) {
         c.prefs.edit().putBoolean(Prefs.MASTER, on).apply()

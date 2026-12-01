@@ -150,11 +150,10 @@ class MainActivity : ComponentActivity(), HomeActions {
         refresh()
     }
 
-    /** 切到竖屏就开启竖屏遮罩，切回横屏就关闭。 */
-    override fun selectOrientation(portrait: Boolean) {
-        if (portrait == editPortrait) return
-        editPortrait = portrait
-        prefs.edit().putBoolean(Prefs.PORTRAIT, portrait).apply()
+    /** 底部大按钮：切到竖屏就开启竖屏遮罩，切回横屏就关闭。 */
+    override fun togglePortrait() {
+        editPortrait = !editPortrait
+        prefs.edit().putBoolean(Prefs.PORTRAIT, editPortrait).apply()
         window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         settingsChanged()
     }

@@ -61,7 +61,6 @@ fun SettingsScreen(state: HomeState, actions: HomeActions) {
                     }
                 }
             }
-            if (state.permissions.isNotEmpty()) Permissions(state.permissions, 0, actions)
             Card {
                 SettingRow("自动更新") { Switch(state.autoUpdate, actions::setAutoUpdate) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

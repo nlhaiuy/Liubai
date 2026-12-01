@@ -16,14 +16,20 @@ private val Light = lightColorScheme(
     outline = Color(0xFFB4BDCC), outlineVariant = Color(0xFFEBEEF4),
 )
 
-/** 演示台：浅蓝灰底；屏幕颜色压深一点，白色遮罩才看得清。 */
+/** 演示屏沿用旧版的高对比配色：深色黑边 + 深蓝画面，白色遮罩一眼能看清。 */
 object Stage {
-    val back = Color(0xFFE6ECF8)
-    val screen = Color(0xFF93A3BF)
-    val frame = Color(0xFFC3CEE2)
+    val edge = Color(0xFF2B3042)
+    val outline = Color(0xFFC3D0EC)
     val text = Color(0xFF1D2433)
-    val chip = Color.White
-    val track = Color(0xFFD7DFF0)
+    val chip = Color(0xFFEDF1FA)
+}
+
+/** 授权提示卡。 */
+object Notice {
+    val back = Color(0xFFFFF8E6)
+    val title = Color(0xFF5C4410)
+    val note = Color(0xFF7A6535)
+    val line = Color(0x1A7A5A12)
 }
 
 @Composable

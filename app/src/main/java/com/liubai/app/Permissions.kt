@@ -8,11 +8,11 @@ import android.os.PowerManager
 import android.provider.Settings
 
 /** 顺序不能改：ordinal 就是 ShellService.grant 的编号。 */
-enum class Permission(val title: String, val required: Boolean) {
-    OVERLAY("悬浮窗", true),
+enum class Permission(val title: String, val required: Boolean, val note: String = "") {
+    OVERLAY("悬浮窗", true, "在视频上方显示遮罩"),
     NOTIFICATION("通知", false),
     BATTERY("后台运行", false),
-    ACCESSIBILITY("无障碍", true),
+    ACCESSIBILITY("无障碍", true, "白名单模式下，识别当前打开的视频软件"),
     LISTENER("通知使用权", false),
     SHIZUKU("Shizuku", false);
 

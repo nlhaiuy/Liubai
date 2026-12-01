@@ -2,7 +2,7 @@ package com.liubai.app
 
 import android.content.Context
 
-data class PermissionItem(val permission: Permission, val title: String, val action: String)
+data class PermissionItem(val permission: Permission, val title: String, val note: String, val action: String)
 
 /** 主页要显示的全部内容；任何变化后整份重读。 */
 data class HomeState(
@@ -51,9 +51,10 @@ data class HomeState(
         private fun item(c: Context, p: Permission): PermissionItem {
             val stale = p == Permission.ACCESSIBILITY && AutoMode.isAccessibilityEnabled(c)
             return if (stale) {
-                PermissionItem(p, "无障碍服务未连接", "去重开")
+                PermissionItem(p, "无障碍服务未连接",
+                    "在设置里关闭再打开即可；经常断开请允许留白自启动并锁定后台任务", "去重开")
             } else {
-                PermissionItem(p, p.title, "开启")
+                PermissionItem(p, p.title, p.note, "开启")
             }
         }
 

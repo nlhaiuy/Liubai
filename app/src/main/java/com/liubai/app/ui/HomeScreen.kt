@@ -1,13 +1,19 @@
 package com.liubai.app.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,12 +55,16 @@ import com.liubai.app.HomeState
 import com.liubai.app.Permission
 import com.liubai.app.PermissionItem
 import com.liubai.app.Prefs
+import com.liubai.app.ScreenMetrics
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+private val CONTROL_GAP = 8.dp
+private val CONTROL_HEIGHT = 44.dp
+
 interface HomeActions {
     fun toggleMaster()
-    fun selectOrientation(portrait: Boolean)
+    fun togglePortrait()
     fun setRatio(ratio: Float)
     fun setPosition(pos: Float)
     fun setOffset(value: Int)
@@ -69,7 +79,7 @@ interface HomeActions {
     fun closeSettings()
 }
 
-/** 首页只留视频比例和生效范围，其余在“更多设置”。总开关固定在底部。 */
+/** 右上角是总开关，底部大按钮是竖屏开关；常用设置在首页，其余在“更多设置”。 */
 @Composable
 fun HomeScreen(state: HomeState, nudge: Int, actions: HomeActions) {
     val config = LocalConfiguration.current
@@ -83,110 +93,115 @@ fun HomeScreen(state: HomeState, nudge: Int, actions: HomeActions) {
                     .padding(vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Header()
-                StagePanel(state, 190, actions)
+                Header(state, actions)
+                StagePanel(state, actions)
             }
             Column(Modifier.weight(0.52f).fillMaxHeight()) {
                 Settings(state, nudge, actions, Modifier.weight(1f))
-                MasterButton(state.master, actions::toggleMaster)
+                PortraitButton(state.editPortrait, actions::togglePortrait)
             }
         }
     } else {
-        val previewHeight = (config.screenHeightDp * 0.28f).toInt().coerceIn(180, 260)
         Column(root.padding(horizontal = 20.dp)) {
-            Header(Modifier.padding(top = 12.dp, bottom = 12.dp))
-            StagePanel(state, previewHeight, actions)
+            Header(state, actions, Modifier.padding(top = 8.dp, bottom = 10.dp))
+            StagePanel(state, actions)
             Settings(state, nudge, actions, Modifier.weight(1f))
-            MasterButton(state.master, actions::toggleMaster)
+            PortraitButton(state.editPortrait, actions::togglePortrait)
         }
     }
 }
 
+/** 标题 + 右上角总开关。 */
 @Composable
-private fun Header(modifier: Modifier = Modifier) {
-    Text("留白", modifier.fillMaxWidth(), fontSize = 28.sp, fontWeight = FontWeight.Black,
-        letterSpacing = 4.sp, color = MaterialTheme.colorScheme.onBackground)
+private fun Header(state: HomeState, actions: HomeActions, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("留白", Modifier.weight(1f), fontSize = 28.sp, fontWeight = FontWeight.Black,
+            letterSpacing = 4.sp, color = MaterialTheme.colorScheme.onBackground)
+        Row(
+            Modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)
+                .toggleable(state.master, role = Role.Switch) { actions.toggleMaster() }
+                .semantics { contentDescription = "总开关" }
+                .padding(start = 14.dp, end = 8.dp).height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(if (state.master) "已开启" else "已关闭", fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (state.master) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant)
+            Switch(state.master, null)
+        }
+    }
 }
 
-/** 演示台：横屏 / 竖屏切换、演示屏、微调。两种朝向高度一致。 */
+/**
+ * 演示卡：上面是微调值和重置，下面是演示屏。竖屏没有滑条，这一行的高度让给小手机，
+ * 所以切换时卡片高度不变，直接换。
+ */
 @Composable
-private fun StagePanel(state: HomeState, previewHeight: Int, actions: HomeActions) {
+private fun StagePanel(state: HomeState, actions: HomeActions) {
+    val context = LocalContext.current
+    val screen = remember { ScreenMetrics.real(context) }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Stage.back).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surface).padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Segmented(
-            listOf("横屏", "竖屏"), if (state.editPortrait) 1 else 0,
-            { actions.selectOrientation(it == 1) }, track = Stage.track,
-        )
-        MaskPreview(
-            PreviewSpec(
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val label = if (state.editPortrait) "视频移动" else "宽度微调"
+            val sign = if (state.offset > 0) "+" else ""
+            Text("$label  $sign${state.offset} dp", Modifier.weight(1f).padding(start = 2.dp),
+                color = Stage.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            TextButton({ actions.setOffset(0) }, enabled = state.offset != 0) {
+                Text("重置", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
+            val landscape: Dp =
+                maxWidth / (screen.longPx / screen.shortPx).coerceIn(16f / 9f, 2.4f)
+            val spec = PreviewSpec(
                 portrait = state.editPortrait,
                 ratio = state.ratio,
                 offsetDp = state.offset,
                 storedPos = state.pos,
                 active = state.master,
                 range = state.range,
-            ),
-            previewHeight.dp,
-            actions::setOffset,
-        )
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val portrait = state.editPortrait
-            StepButton(if (portrait) "↓" else "−", if (portrait) "视频下移" else "减小") {
-                actions.setOffset(state.offset - 1)
-            }
-            Box(Modifier.weight(1f).height(44.dp), contentAlignment = Alignment.Center) {
-                if (portrait) {
-                    OffsetLabel(state.offset) { actions.setOffset(0) }
+            )
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (state.editPortrait) {
+                    MaskPreview(spec, landscape + CONTROL_GAP + CONTROL_HEIGHT, actions::setOffset)
                 } else {
-                    Slider(
-                        value = state.offset.toFloat(),
-                        onValueChange = { actions.setOffset(it.roundToInt()) },
-                        valueRange = state.range.first.toFloat()..state.range.last.toFloat(),
-                        modifier = Modifier.semantics { contentDescription = "宽度微调" },
-                        colors = SliderDefaults.colors(inactiveTrackColor = Stage.chip),
-                    )
+                    MaskPreview(spec, landscape, actions::setOffset)
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = CONTROL_GAP).height(CONTROL_HEIGHT),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        StepButton("−", "减小") { actions.setOffset(state.offset - 1) }
+                        Slider(
+                            value = state.offset.toFloat(),
+                            onValueChange = { actions.setOffset(it.roundToInt()) },
+                            valueRange = state.range.first.toFloat()..state.range.last.toFloat(),
+                            modifier = Modifier.weight(1f)
+                                .semantics { contentDescription = "宽度微调" },
+                            colors = SliderDefaults.colors(inactiveTrackColor = Stage.chip),
+                        )
+                        StepButton("+", "增大") { actions.setOffset(state.offset + 1) }
+                    }
                 }
             }
-            StepButton(if (portrait) "↑" else "+", if (portrait) "视频上移" else "增大") {
-                actions.setOffset(state.offset + 1)
-            }
-            if (!portrait) OffsetLabel(state.offset) { actions.setOffset(0) }
         }
-    }
-}
-
-/** 当前微调值，点一下归零。 */
-@Composable
-private fun OffsetLabel(offset: Int, reset: () -> Unit) {
-    Box(
-        Modifier.widthIn(min = 52.dp).height(44.dp).clip(RoundedCornerShape(12.dp))
-            .clickable(onClickLabel = "归零", onClick = reset),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(if (offset > 0) "+$offset" else "$offset", color = Stage.text, fontSize = 15.sp,
-            fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
 private fun Settings(state: HomeState, nudge: Int, actions: HomeActions, modifier: Modifier) {
     Column(
-        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 14.dp),
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // 首页只提示缺了就用不了的权限
-        val required = state.permissions.filter { it.permission.required }
-        if (required.isNotEmpty()) Permissions(required, nudge, actions)
-        Card {
-            AnimatedContent(state.editPortrait, label = "picture",
-                transitionSpec = { fadeIn(tween(220, 120)) togetherWith fadeOut(tween(120)) }) {
-                portrait -> Picture(portrait, state, actions)
-            }
-        }
+        if (state.permissions.isNotEmpty()) Permissions(state.permissions, nudge, actions)
+        Card { Picture(state.editPortrait, state, actions) }
         Card { Scope(state, actions) }
         Card { SettingRow("更多设置", onClick = actions::openSettings) { Arrow() } }
     }
@@ -232,10 +247,10 @@ fun Arrow(value: String = "") {
         color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
+/** 只列出还没开的权限：必需的一项一行，可选的排成小标签；开齐后整块收起。 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Permissions(
-    items: List<PermissionItem>, nudge: Int, actions: HomeActions,
-) {
+private fun Permissions(items: List<PermissionItem>, nudge: Int, actions: HomeActions) {
     val shake = remember { Animatable(0f) }
     LaunchedEffect(nudge) {
         if (nudge > 0) {
@@ -248,36 +263,65 @@ fun Permissions(
             })
         }
     }
-    Box(Modifier.offset(x = shake.value.dp)) {
-        Card {
-            items.sortedByDescending { it.permission.required }.forEachIndexed { index, item ->
-                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                val optional = if (item.permission.required) "" else "（可选）"
-                SettingRow(item.title + optional) {
-                    Button({ actions.grant(item.permission) },
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
-                        Text(item.action)
-                    }
+    val (required, optional) = items.partition { it.permission.required }
+    Column(
+        Modifier.offset(x = shake.value.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            .background(Notice.back)
+    ) {
+        required.forEachIndexed { index, item ->
+            if (index > 0) HorizontalDivider(color = Notice.line)
+            Row(Modifier.padding(start = 18.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(item.title, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        color = Notice.title)
+                    Text(item.note, Modifier.padding(top = 3.dp), fontSize = 12.sp,
+                        lineHeight = 17.sp, color = Notice.note)
+                }
+                Button({ actions.grant(item.permission) },
+                    contentPadding = PaddingValues(horizontal = 18.dp)) {
+                    Text(item.action, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        if (optional.isNotEmpty()) {
+            if (required.isNotEmpty()) HorizontalDivider(color = Notice.line)
+            FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("可选", Modifier.align(Alignment.CenterVertically), fontSize = 12.sp,
+                    color = Notice.note)
+                optional.forEach { item ->
+                    AssistChip(
+                        onClick = { actions.grant(item.permission) },
+                        label = {
+                            Text("＋ ${item.title}", fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                color = Notice.title)
+                        },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme.surface),
+                        border = null,
+                    )
                 }
             }
         }
     }
 }
 
+/** 底部大按钮：横屏 ⇄ 竖屏。 */
 @Composable
-private fun MasterButton(on: Boolean, onClick: () -> Unit) {
+private fun PortraitButton(portrait: Boolean, onClick: () -> Unit) {
     Button(
         onClick,
         Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 14.dp).height(56.dp),
         shape = RoundedCornerShape(18.dp),
-        colors = if (on) ButtonDefaults.buttonColors(
+        colors = if (portrait) ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer)
         else ButtonDefaults.buttonColors(),
     ) {
-        Text(if (on) "关闭留白" else "开启留白", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(if (portrait) "关闭竖屏遮罩" else "开启竖屏遮罩",
+            fontSize = 17.sp, fontWeight = FontWeight.Bold)
     }
 }

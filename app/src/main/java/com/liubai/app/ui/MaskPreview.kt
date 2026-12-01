@@ -1,23 +1,23 @@
 package com.liubai.app.ui
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
@@ -35,7 +36,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import com.liubai.app.ScreenMetrics
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -56,24 +56,26 @@ data class PreviewSpec(
 )
 
 /**
- * 横屏和竖屏是同一块屏幕：切换时外框连续变形，画面淡出再淡入；容器高度固定，页面不跳。
  * 竖屏时可以直接操作演示屏：上下滑动移动视频；点上半部分上移 1dp，点下半部分下移 1dp，按住连续调。
  */
 @Composable
 fun MaskPreview(spec: PreviewSpec, height: Dp, onShift: (Int) -> Unit) {
     val context = LocalContext.current
     val screen = remember { ScreenMetrics.real(context) }
-    val ratio by animateFloatAsState(spec.ratio, tween(260), label = "ratio")
+    // 改画幅时平滑过渡；切换横竖屏时直接换
+    val ratio = key(spec.portrait) {
+        animateFloatAsState(spec.ratio, tween(260), label = "ratio").value
+    }
     val amount by animateFloatAsState(if (spec.active) 1f else 0f, tween(380), label = "mask")
     var pressed by remember { mutableIntStateOf(0) }    // +1 上半部分，-1 下半部分，0 没按
     val current by rememberUpdatedState(spec)
     val shift by rememberUpdatedState(onShift)
 
-    // 0 = 横屏，1 = 竖屏
-    val turn by animateFloatAsState(
-        if (spec.portrait) 1f else 0f, tween(360, easing = FastOutSlowInEasing), label = "turn")
-    val drawPortrait = turn > 0.5f
-    val content = abs(turn - 0.5f) * 2f
+    val sizing = if (spec.portrait) {
+        Modifier.height(height).width(height * (screen.shortPx / screen.longPx))
+    } else {
+        Modifier.fillMaxWidth().height(height)
+    }
 
     val gestures = if (!spec.portrait) Modifier else Modifier.pointerInput(Unit) {
         coroutineScope {
@@ -131,83 +133,96 @@ fun MaskPreview(spec: PreviewSpec, height: Dp, onShift: (Int) -> Unit) {
         }
     }
 
-    BoxWithConstraints(
-        Modifier.fillMaxWidth().height(height), contentAlignment = Alignment.Center
-    ) {
-        val aspect = (screen.longPx / screen.shortPx).coerceIn(16f / 9f, 2.4f)
-        val landscapeWidth = minOf(maxWidth, height * aspect)
-        val frameWidth = lerp(landscapeWidth, height * (screen.shortPx / screen.longPx), turn)
-        val frameHeight = lerp(landscapeWidth / aspect, height, turn)
-        Canvas(
-            Modifier.size(frameWidth, frameHeight).then(gestures).semantics {
-                contentDescription = if (spec.portrait) "竖屏演示，上下滑动移动视频" else "横屏演示"
-            }
-        ) {
-            val radius = CornerRadius(14.dp.toPx())
-            val outline =
-                Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, radius)) }
-            clipPath(outline) {
-                drawRect(Stage.screen)
-                val maskColor = Color.White.copy(alpha = amount * content)
-                val scale =
-                    if (drawPortrait) size.width / screen.shortPx else size.width / screen.longPx
-                val offsetPx = spec.offsetDp * screen.density * scale
-                if (drawPortrait) {
-                    val pos = ScreenMetrics.portraitPos(
-                        context, spec.storedPos, screen.longPx, screen.shortPx, ratio)
-                    val videoH = size.width / ratio
-                    val free = max(0f, size.height - videoH)
-                    val top = (free * pos - offsetPx).coerceIn(0f, free)
-                    video(Offset(0f, top), Size(size.width, videoH), content)
-                    drawRect(maskColor, Offset.Zero, Size(size.width, top))
-                    drawRect(maskColor, Offset(0f, top + videoH), Size(size.width, free - top))
-                } else {
-                    val videoW = min(size.width, size.height * ratio)
-                    val left = (size.width - videoW) / 2f
-                    video(Offset(left, 0f), Size(videoW, size.height), content)
-                    val bar = (left + offsetPx).coerceIn(0f, size.width / 2f)
-                    drawRect(maskColor, Offset.Zero, Size(bar, size.height))
-                    drawRect(maskColor, Offset(size.width - bar, 0f), Size(bar, size.height))
-                }
-                if (pressed != 0) {
-                    val half = size.height / 2f
-                    drawRect(
-                        Color(0x403566D6),
-                        Offset(0f, if (pressed > 0) 0f else half), Size(size.width, half))
-                }
-            }
-            drawRoundRect(Stage.frame, cornerRadius = radius, style = Stroke(1.5.dp.toPx()))
+    Canvas(
+        sizing.shadow(8.dp, RoundedCornerShape(16.dp)).then(gestures).semantics {
+            contentDescription = if (spec.portrait) "竖屏演示，上下滑动移动视频" else "横屏演示"
         }
+    ) {
+        val radius = CornerRadius(16.dp.toPx())
+        val outline =
+            Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, radius)) }
+        clipPath(outline) {
+            drawRect(Stage.edge)
+            val maskColor = lerp(Stage.edge, Color.White, amount)
+            val scale =
+                if (spec.portrait) size.width / screen.shortPx else size.width / screen.longPx
+            val offsetPx = spec.offsetDp * screen.density * scale
+            val edge = 10.dp.toPx()
+            val shade = Color(0xFF1F2638).copy(alpha = 0.22f * amount)
+            val clear = Color(0x001F2638)
+            if (spec.portrait) {
+                val pos = ScreenMetrics.portraitPos(
+                    context, spec.storedPos, screen.longPx, screen.shortPx, ratio)
+                val videoH = size.width / ratio
+                val free = max(0f, size.height - videoH)
+                val top = (free * pos - offsetPx).coerceIn(0f, free)
+                val bottom = free - top
+                video(Offset(0f, top), Size(size.width, videoH))
+                drawRect(maskColor, Offset.Zero, Size(size.width, top))
+                drawRect(maskColor, Offset(0f, size.height - bottom), Size(size.width, bottom))
+                // 白边靠画面一侧的一点阴影，让边界更清楚
+                if (top > 0f) drawRect(
+                    Brush.verticalGradient(listOf(shade, clear), top, top + edge),
+                    Offset(0f, top), Size(size.width, edge))
+                if (bottom > 0f) drawRect(
+                    Brush.verticalGradient(
+                        listOf(clear, shade), size.height - bottom - edge, size.height - bottom),
+                    Offset(0f, size.height - bottom - edge), Size(size.width, edge))
+            } else {
+                val videoW = min(size.width, size.height * ratio)
+                val left = (size.width - videoW) / 2f
+                video(Offset(left, 0f), Size(videoW, size.height))
+                val bar = (left + offsetPx).coerceIn(0f, size.width / 2f)
+                drawRect(maskColor, Offset.Zero, Size(bar, size.height))
+                drawRect(maskColor, Offset(size.width - bar, 0f), Size(bar, size.height))
+                if (bar > 0f) {
+                    drawRect(Brush.horizontalGradient(listOf(shade, clear), bar, bar + edge),
+                        Offset(bar, 0f), Size(edge, size.height))
+                    drawRect(
+                        Brush.horizontalGradient(
+                            listOf(clear, shade), size.width - bar - edge, size.width - bar),
+                        Offset(size.width - bar - edge, 0f), Size(edge, size.height))
+                }
+            }
+            if (pressed != 0) feedback(pressed > 0)
+        }
+        drawRoundRect(Stage.outline, cornerRadius = radius, style = Stroke(1.dp.toPx()))
     }
 }
 
-/** 假装在放的视频：一幅浅色远山。 */
-private fun DrawScope.video(at: Offset, area: Size, alpha: Float) {
-    val x = at.x
-    val y = at.y
-    val w = area.width
-    val h = area.height
+/** 点按反馈：被点的一半泛起淡蓝，中间浮出带圆底的箭头。 */
+private fun DrawScope.feedback(up: Boolean) {
+    val blue = Color(0xFF4F7CFF)
+    val half = size.height / 2f
+    val top = if (up) 0f else half
+    drawRect(blue.copy(alpha = 0.25f), Offset(0f, top), Size(size.width, half))
+    val g = size.width * 0.12f
+    val x = size.width / 2f
+    val y = top + half / 2f
+    val d = if (up) 1f else -1f
+    drawCircle(blue, g * 1.7f, Offset(x, y))
+    drawPath(Path().apply {
+        moveTo(x - g, y + g * 0.55f * d)
+        lineTo(x + g, y + g * 0.55f * d)
+        lineTo(x, y - g * 0.7f * d)
+        close()
+    }, Color.White)
+}
+
+/** 假装在放的视频：深蓝画面加播放键。 */
+private fun DrawScope.video(at: Offset, area: Size) {
     drawRect(
-        Brush.verticalGradient(listOf(Color(0xFFA9C4F0), Color(0xFFF3DCCD)), y, y + h),
-        at, area, alpha = alpha)
-    drawCircle(Color(0xFFFFF4DF), min(w, h) * 0.11f, Offset(x + w * 0.66f, y + h * 0.48f),
-        alpha = alpha)
+        Brush.linearGradient(
+            listOf(Color(0xFF7F93D8), Color(0xFF4A5BA8), Color(0xFF323F7A)),
+            at, Offset(at.x + area.width, at.y + area.height)),
+        at, area)
+    val x = at.x + area.width / 2f
+    val y = at.y + area.height / 2f
+    val t = min(area.width, area.height) * 0.14f
     drawPath(Path().apply {
-        moveTo(x, y + h * 0.72f)
-        lineTo(x + w * 0.28f, y + h * 0.5f)
-        lineTo(x + w * 0.52f, y + h * 0.74f)
-        lineTo(x + w * 0.78f, y + h * 0.6f)
-        lineTo(x + w, y + h * 0.76f)
-        lineTo(x + w, y + h)
-        lineTo(x, y + h)
+        moveTo(x - t * 0.6f, y - t)
+        lineTo(x - t * 0.6f, y + t)
+        lineTo(x + t, y)
         close()
-    }, Color(0xFF8DA3C9), alpha = alpha)
-    drawPath(Path().apply {
-        moveTo(x, y + h * 0.86f)
-        lineTo(x + w * 0.4f, y + h * 0.72f)
-        lineTo(x + w, y + h * 0.9f)
-        lineTo(x + w, y + h)
-        lineTo(x, y + h)
-        close()
-    }, Color(0xFF6F85AD), alpha = alpha)
+    }, Color(0xE0FFFFFF))
 }
