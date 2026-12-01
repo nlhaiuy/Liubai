@@ -2,8 +2,10 @@ package com.liubai.app
 
 import android.content.Intent
 import android.content.pm.ResolveInfo
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.liubai.app.ui.AppEntry
@@ -14,7 +16,9 @@ import java.util.Locale
 /** 白名单：选择在哪些软件里显示。 */
 class AppPickerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         val portrait = intent.getBooleanExtra(EXTRA_PORTRAIT, false)
         setContent {

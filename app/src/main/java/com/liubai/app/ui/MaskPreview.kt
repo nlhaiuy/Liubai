@@ -160,7 +160,7 @@ fun MaskPreview(spec: PreviewSpec, portraitHeight: Dp, onShift: (Int) -> Unit) {
             if (pressed != 0) {
                 val half = size.height / 2f
                 drawRect(
-                    Color(0x40FF6A52),
+                    Color(0x403566D6),
                     Offset(0f, if (pressed > 0) 0f else half), Size(size.width, half))
             }
         }
@@ -168,17 +168,16 @@ fun MaskPreview(spec: PreviewSpec, portraitHeight: Dp, onShift: (Int) -> Unit) {
     }
 }
 
-/** 假装在放的视频：一幅黄昏远山。 */
+/** 假装在放的视频：一幅浅色远山。 */
 private fun DrawScope.video(at: Offset, area: Size) {
     val x = at.x
     val y = at.y
     val w = area.width
     val h = area.height
     drawRect(
-        Brush.verticalGradient(
-            listOf(Color(0xFF1D2A3A), Color(0xFF6B5560), Color(0xFFC9855F)), y, y + h),
+        Brush.verticalGradient(listOf(Color(0xFFA9C4F0), Color(0xFFF3DCCD)), y, y + h),
         at, area)
-    drawCircle(Color(0xFFF3C58B), min(w, h) * 0.11f, Offset(x + w * 0.66f, y + h * 0.52f))
+    drawCircle(Color(0xFFFFF4DF), min(w, h) * 0.11f, Offset(x + w * 0.66f, y + h * 0.48f))
     drawPath(Path().apply {
         moveTo(x, y + h * 0.72f)
         lineTo(x + w * 0.28f, y + h * 0.5f)
@@ -188,7 +187,7 @@ private fun DrawScope.video(at: Offset, area: Size) {
         lineTo(x + w, y + h)
         lineTo(x, y + h)
         close()
-    }, Color(0xFF332F3E))
+    }, Color(0xFF8DA3C9))
     drawPath(Path().apply {
         moveTo(x, y + h * 0.86f)
         lineTo(x + w * 0.4f, y + h * 0.72f)
@@ -196,5 +195,5 @@ private fun DrawScope.video(at: Offset, area: Size) {
         lineTo(x + w, y + h)
         lineTo(x, y + h)
         close()
-    }, Color(0xFF1B1A24))
+    }, Color(0xFF6F85AD))
 }

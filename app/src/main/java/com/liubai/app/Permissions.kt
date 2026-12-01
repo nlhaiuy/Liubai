@@ -8,13 +8,13 @@ import android.os.PowerManager
 import android.provider.Settings
 
 /** 顺序不能改：ordinal 就是 ShellService.grant 的编号。 */
-enum class Permission(val title: String, val note: String, val required: Boolean) {
-    OVERLAY("悬浮窗", "在视频上方显示遮罩", true),
-    NOTIFICATION("通知", "显示遮罩状态和更新提醒", false),
-    BATTERY("后台运行", "减少被系统在后台关掉", false),
-    ACCESSIBILITY("无障碍", "白名单模式下识别当前打开的视频软件", true),
-    LISTENER("通知使用权", "只读取播放状态，不读通知内容", false),
-    SHIZUKU("Shizuku", "播放识别更准，还能一键开启其他权限", false);
+enum class Permission(val title: String, val required: Boolean) {
+    OVERLAY("悬浮窗", true),
+    NOTIFICATION("通知", false),
+    BATTERY("后台运行", false),
+    ACCESSIBILITY("无障碍", true),
+    LISTENER("通知使用权", false),
+    SHIZUKU("Shizuku", false);
 
     private fun applicable(c: Context): Boolean {
         val playOnly = AutoMode.isWhitelist(c) && AutoMode.isPlayOnly(c)

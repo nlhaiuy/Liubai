@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,6 +16,8 @@ import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.MutableState
@@ -25,34 +28,47 @@ import androidx.compose.runtime.setValue
 import com.liubai.app.ui.HomeActions
 import com.liubai.app.ui.HomeScreen
 import com.liubai.app.ui.LiubaiTheme
+import com.liubai.app.ui.SettingsScreen
 
 class MainActivity : ComponentActivity(), HomeActions {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var state: MutableState<HomeState>
     private var nudge by mutableIntStateOf(0)
     private var editPortrait = false
+    private var showSettings by mutableStateOf(false)
     private var awaitingAccessibility = false
     private var lastUpdateError = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // 界面固定浅色：系统深色模式下状态栏图标也要用深色
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         // 旧版可能存过其他比例：统一回到两个可选值之一
         val ratio = prefs.getFloat(Prefs.RATIO, Prefs.DEFAULT_RATIO)
         if (kotlin.math.abs(ratio - Prefs.RATIO_4_3) >= 0.001f) {
             prefs.edit().putFloat(Prefs.RATIO, Prefs.DEFAULT_RATIO).apply()
         }
-        editPortrait = savedInstanceState?.getBoolean(KEY_TAB)
-            ?: prefs.getBoolean(KEY_TAB, prefs.getBoolean(Prefs.PORTRAIT, false))
+        // 和旧版一样：当前编辑哪一侧 = 竖屏遮罩开没开
+        editPortrait = prefs.getBoolean(Prefs.PORTRAIT, false)
+        showSettings = savedInstanceState?.getBoolean(KEY_SETTINGS) ?: false
         state = mutableStateOf(HomeState.read(this, editPortrait))
         setContent {
-            LiubaiTheme { HomeScreen(state.value, nudge, this) }
+            LiubaiTheme {
+                if (showSettings) {
+                    BackHandler { showSettings = false }
+                    SettingsScreen(state.value, this)
+                } else {
+                    HomeScreen(state.value, nudge, this)
+                }
+            }
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean(KEY_TAB, editPortrait)
+        outState.putBoolean(KEY_SETTINGS, showSettings)
     }
 
     override fun onResume() {
@@ -134,15 +150,19 @@ class MainActivity : ComponentActivity(), HomeActions {
         refresh()
     }
 
-    override fun selectTab(portrait: Boolean) {
-        editPortrait = portrait
-        prefs.edit().putBoolean(KEY_TAB, portrait).apply()
-        refresh()
+    /** 底部大按钮：切到竖屏就开启竖屏遮罩，切回横屏就关闭。 */
+    override fun togglePortrait() {
+        editPortrait = !editPortrait
+        prefs.edit().putBoolean(Prefs.PORTRAIT, editPortrait).apply()
+        settingsChanged()
     }
 
-    override fun setPortraitEnabled(on: Boolean) {
-        prefs.edit().putBoolean(Prefs.PORTRAIT, on).apply()
-        settingsChanged()
+    override fun openSettings() {
+        showSettings = true
+    }
+
+    override fun closeSettings() {
+        showSettings = false
     }
 
     override fun setRatio(ratio: Float) {
@@ -348,6 +368,6 @@ class MainActivity : ComponentActivity(), HomeActions {
     }
 
     private companion object {
-        const val KEY_TAB = "ui_tab_portrait"
+        const val KEY_SETTINGS = "ui_show_settings"
     }
 }
