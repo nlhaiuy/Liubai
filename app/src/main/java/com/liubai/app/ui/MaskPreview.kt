@@ -26,7 +26,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
@@ -181,29 +183,21 @@ fun MaskPreview(
 
             // 遮罩：黑边 → 白边
             val edgeColor = lerp(Palette.EDGE, Color.White, amount)
-            val edge = 10.dp.toPx()
-            val dark = Color(0xFF1F2638).copy(alpha = 0x2E / 255f * amount)
-            val none = Color(0xFF1F2638).copy(alpha = 0f)
-            val shade = amount > 0.01f
+            // 白边和视频之间只画一根很淡的细线，不再有模糊的阴影条
+            val hair = 0.75.dp.toPx()
+            val hairColor = Color(0xFF1F2638).copy(alpha = 0.14f * amount)
             if (portrait) {
                 if (a > 0f) drawRect(edgeColor, Offset.Zero, Size(sw, a))
                 if (b > 0f) drawRect(edgeColor, Offset(0f, sh - b), Size(sw, b))
-                // 白边靠视频一侧的一点点阴影，让白边和画面分得开
-                if (shade && a > 0f) drawRect(
-                    Brush.verticalGradient(listOf(dark, none), a, a + edge),
-                    Offset(0f, a), Size(sw, edge))
-                if (shade && b > 0f) drawRect(
-                    Brush.verticalGradient(listOf(none, dark), sh - b - edge, sh - b),
-                    Offset(0f, sh - b - edge), Size(sw, edge))
+                if (amount > 0.01f && a > 0f) drawRect(hairColor, Offset(0f, a), Size(sw, hair))
+                if (amount > 0.01f && b > 0f) drawRect(hairColor, Offset(0f, sh - b - hair), Size(sw, hair))
             } else {
                 drawRect(edgeColor, Offset.Zero, Size(a, sh))
                 drawRect(edgeColor, Offset(sw - b, 0f), Size(b, sh))
-                if (shade && a > 0f) drawRect(
-                    Brush.horizontalGradient(listOf(dark, none), a, a + edge),
-                    Offset(a, 0f), Size(edge, sh))
-                if (shade && b > 0f) drawRect(
-                    Brush.horizontalGradient(listOf(none, dark), sw - b - edge, sw - b),
-                    Offset(sw - b - edge, 0f), Size(edge, sh))
+                if (amount > 0.01f && a > 0f) {
+                    drawRect(hairColor, Offset(a, 0f), Size(hair, sh))
+                    drawRect(hairColor, Offset(sw - b - hair, 0f), Size(hair, sh))
+                }
             }
 
             if (portrait && press > 0.001f) drawPressFeedback(sw, sh, lastDir, press)
@@ -242,4 +236,5 @@ private fun DrawScope.drawPressFeedback(sw: Float, sh: Float, dir: Int, press: F
         close()
     }
     drawPath(tri, Color.White.copy(alpha = press))
+    drawPath(tri, Color.White.copy(alpha = press), style = Stroke(g * 0.35f, join = StrokeJoin.Round))
 }

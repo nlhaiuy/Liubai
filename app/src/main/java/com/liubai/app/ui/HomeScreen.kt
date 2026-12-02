@@ -165,6 +165,7 @@ private fun Header(state: HomeState, actions: HomeActions, titleSize: Float) {
             Spacer(Modifier.width(9.dp))
             Box(Modifier.size(38.dp, 22.dp).background(trackColor, RoundedCornerShape(11.dp))) {
                 Box(Modifier.offset(x = 3.dp + knobX, y = 3.dp).size(16.dp)
+                    .softShadow(2.dp, 8.dp)
                     .background(Color.White, CircleShape))
             }
         }
@@ -191,7 +192,7 @@ private fun StageCard(state: HomeState, actions: HomeActions) {
                 Column {
                     MaskPreview(state.master, false, state.ratio, state.pos, state.offset,
                         state.min, state.max, inner, landH, actions::setOffset)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                         StepButton("−", "减小", -1, state, actions)
                         OffsetSlider(state.offset, state.min, state.max, actions::setOffset,
@@ -201,7 +202,7 @@ private fun StageCard(state: HomeState, actions: HomeActions) {
                 }
             } else {
                 // 整张卡和横屏那张一样高：手机的高度 = 横屏屏幕高度 + 一行微调
-                val h = landH + 62.dp
+                val h = landH + 66.dp
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     MaskPreview(state.master, true, state.ratio, state.pos, state.offset,
                         state.min, state.max, h * (real.shortPx / real.longPx), h, actions::setOffset)
@@ -218,7 +219,7 @@ private fun StageCard(state: HomeState, actions: HomeActions) {
                     .softShadow(4.dp, 18.dp)
                     .background(Brush.linearGradient(listOf(Palette.PRI2, Palette.PRI)), CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { Txt("↺", 19f, Color.White, bold = true) }
+            ) { MarkIcon(Mark.RESET, Color.White, Modifier.size(18.dp)) }
         }
     }
 }
@@ -263,7 +264,7 @@ private fun StepButton(label: String, description: String, delta: Int, state: Ho
                 }
             },
         contentAlignment = Alignment.Center,
-    ) { Txt(label, 22f, Palette.PRI) }
+    ) { MarkIcon(if (delta < 0) Mark.MINUS else Mark.PLUS, Palette.PRI, Modifier.size(16.dp)) }
 }
 
 // ---------------- 设置 ----------------
@@ -392,7 +393,8 @@ private fun PermissionBox(items: List<PermissionItem>, nudge: Int, actions: Home
                             .border(1.dp, Palette.NOTE_LINE, RoundedCornerShape(20.dp))
                             .padding(start = 11.dp, top = 6.dp, end = 12.dp, bottom = 6.dp),
                     ) {
-                        Txt("＋ ", 12f, Palette.PRI, bold = true)
+                        MarkIcon(Mark.PLUS, Palette.PRI, Modifier.size(9.dp).align(Alignment.CenterVertically))
+                        Spacer(Modifier.width(6.dp))
                         Txt(item.permission.title, 12f, Palette.TITLE, bold = true)
                     }
                 }

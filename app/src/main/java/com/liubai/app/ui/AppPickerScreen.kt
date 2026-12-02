@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
@@ -42,7 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -270,37 +272,44 @@ private fun AppIcon(app: AppEntry) {
     else Box(Modifier.size(42.dp).background(Palette.CHIP, RoundedCornerShape(11.dp)))
 }
 
-/** 勾选圈：没选是一圈浅灰细线，选中是主题蓝渐变 + 白色对勾。 */
+/** 勾选圈：没选是一圈浅灰细线，选中是主题蓝渐变 + 白色对勾，带系统真阴影。 */
 @Composable
 private fun CheckDot(on: Boolean) {
     val p by animateFloatAsState(if (on) 1f else 0f,
         tween(if (on) 280 else 160, easing = if (on) Overshoot else FastOutSlowInEasing),
         label = "dot")
-    Canvas(Modifier.size(36.dp)) {
-        val r = size.minDimension / 2f - 6.dp.toPx()
-        val c = center
-        val f = p.coerceIn(0f, 1f)
-        if (f < 0.999f) {
-            drawCircle(Color(0xFFC5D0E6).copy(alpha = 1f - f), r, c, style = Stroke(1.5.dp.toPx()))
+    Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(24.dp)) {
+            val f = p.coerceIn(0f, 1f)
+            if (f < 0.999f) {
+                drawCircle(Color(0xFFC5D0E6).copy(alpha = 1f - f), size.minDimension / 2f,
+                    style = Stroke(1.5.dp.toPx()))
+            }
         }
-        if (p <= 0.01f) return@Canvas
-        val rr = r * (0.7f + 0.3f * p)
-        for (i in 3 downTo 1) {
-            drawCircle(Palette.PRI.copy(alpha = 0.10f * f), rr + i * 1.3.dp.toPx(),
-                Offset(c.x, c.y + 1.5.dp.toPx()))
+        if (p > 0.01f) {
+            val f = p.coerceIn(0f, 1f)
+            val s = 0.7f + 0.3f * p
+            Box(
+                Modifier.size(24.dp).graphicsLayer { alpha = f; scaleX = s; scaleY = s }
+                    .shadow(4.dp, CircleShape, false, Color(0x553566D6), Color(0x883566D6))
+                    .background(Brush.linearGradient(listOf(Palette.PRI2, Palette.PRI)), CircleShape),
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val c = center
+                    val u = size.minDimension / 2f / 12f
+                    val tick = Path().apply {
+                        moveTo(c.x - 5.2f * u, c.y + 0.2f * u)
+                        lineTo(c.x - 1.4f * u, c.y + 4.0f * u)
+                        lineTo(c.x + 5.6f * u, c.y - 3.8f * u)
+                    }
+                    val measure = PathMeasure().apply { setPath(tick, false) }
+                    val part = Path()
+                    measure.getSegment(0f, ((p - 0.2f) / 0.8f).coerceIn(0f, 1f) * measure.length,
+                        part, true)
+                    drawPath(part, Color.White,
+                        style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+            }
         }
-        drawCircle(Brush.linearGradient(listOf(Palette.PRI2, Palette.PRI)), rr, c, alpha = f)
-
-        val u = rr / 12f
-        val tick = Path().apply {
-            moveTo(c.x - 5.2f * u, c.y + 0.2f * u)
-            lineTo(c.x - 1.4f * u, c.y + 4.0f * u)
-            lineTo(c.x + 5.6f * u, c.y - 3.8f * u)
-        }
-        val measure = PathMeasure().apply { setPath(tick, false) }
-        val part = Path()
-        measure.getSegment(0f, ((p - 0.2f) / 0.8f).coerceIn(0f, 1f) * measure.length, part, true)
-        drawPath(part, Color.White,
-            style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
