@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -207,7 +208,7 @@ fun PowerButton(
     val shape = RoundedCornerShape(31.dp)
     Box(
         modifier.tap(scale = 0.97f, onClick = onClick)
-            .androidxShadow(shape)
+            .shadow(8.dp, shape, false, Color(0x404F7CFF), Color(0x884F7CFF))
             .clip(shape)
             .background(Brush.linearGradient(
                 listOf(lerp(Palette.PRI2, Palette.WHITE, t), lerp(Palette.PRI, Palette.WHITE, t))))
@@ -218,6 +219,3 @@ fun PowerButton(
             bold = true, spacing = 0.04f)
     }
 }
-
-private fun Modifier.androidxShadow(shape: RoundedCornerShape): Modifier =
-    androidx.compose.ui.draw.shadow(8.dp, shape, false, Color(0x404F7CFF), Color(0x884F7CFF))
