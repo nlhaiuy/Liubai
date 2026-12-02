@@ -191,6 +191,7 @@ private fun StageCard(state: HomeState, actions: HomeActions) {
                 Column {
                     MaskPreview(state.master, false, state.ratio, state.pos, state.offset,
                         state.min, state.max, inner, landH, actions::setOffset)
+                    Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                         StepButton("−", "减小", -1, state, actions)
                         OffsetSlider(state.offset, state.min, state.max, actions::setOffset,
@@ -200,7 +201,7 @@ private fun StageCard(state: HomeState, actions: HomeActions) {
                 }
             } else {
                 // 整张卡和横屏那张一样高：手机的高度 = 横屏屏幕高度 + 一行微调
-                val h = landH + 56.dp
+                val h = landH + 62.dp
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     MaskPreview(state.master, true, state.ratio, state.pos, state.offset,
                         state.min, state.max, h * (real.shortPx / real.longPx), h, actions::setOffset)

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +48,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.withTimeoutOrNull
@@ -108,7 +111,8 @@ fun Segmented(
 }
 
 /**
- * 宽度微调滑条，每 1dp 一档。蓝色渐变从 0 刻度填到滑块，当前数值写在白色滑块里。
+ * 宽度微调滑条，每 1dp 一档。蓝色渐变从 0 刻度填到滑块，当前数值写在白色滑块里；
+ * 滑块是单独的圆形控件，用系统的真阴影，不再用画布叠出来的假阴影。
  */
 @Composable
 fun OffsetSlider(
@@ -118,7 +122,6 @@ fun OffsetSlider(
     onChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val measurer = rememberTextMeasurer()
     var dragging by remember { mutableStateOf(false) }
     val minState by rememberUpdatedState(minValue)
     val maxState by rememberUpdatedState(maxValue)
@@ -126,7 +129,7 @@ fun OffsetSlider(
     val change by rememberUpdatedState(onChange)
     val grow by animateFloatAsState(if (dragging) 1.08f else 1f, tween(100), label = "thumb")
 
-    Canvas(
+    BoxWithConstraints(
         modifier.fillMaxWidth().height(56.dp)
             .semantics { contentDescription = "宽度微调" }
             .pointerInput(Unit) {
@@ -156,42 +159,47 @@ fun OffsetSlider(
                 }
             },
     ) {
-        val inset = 26.dp.toPx()
-        val cy = size.height / 2f
-        val half = 2.dp.toPx()
-        fun xFor(v: Int) = inset + (v - minValue) / (maxValue - minValue).toFloat() * (size.width - 2 * inset)
-        val x = xFor(value)
-        val zero = xFor(0)
-        val left = inset
-        val right = size.width - inset
+        val inset = 26.dp
+        val trackWidth = maxWidth - inset * 2
+        fun xDp(v: Int): Dp = inset + trackWidth * ((v - minValue) / (maxValue - minValue).toFloat())
 
-        drawRoundRect(Palette.TRACK, Offset(left, cy - half), Size(right - left, 2 * half),
-            CornerRadius(half))
-        val from = min(zero, x)
-        val to = maxOf(zero, x)
-        if (to - from > 0.5f) {
-            drawRoundRect(
-                Brush.horizontalGradient(listOf(Palette.PRI2, Palette.PRI), left, right),
-                Offset(from, cy - half), Size(to - from, 2 * half), CornerRadius(half))
+        Canvas(Modifier.fillMaxSize()) {
+            val insetPx = inset.toPx()
+            val cy = size.height / 2f
+            val half = 2.dp.toPx()
+            fun xFor(v: Int) = insetPx + (v - minValue) / (maxValue - minValue).toFloat() *
+                (size.width - 2 * insetPx)
+            val x = xFor(value)
+            val zero = xFor(0)
+            val left = insetPx
+            val right = size.width - insetPx
+
+            drawRoundRect(Palette.TRACK, Offset(left, cy - half), Size(right - left, 2 * half),
+                CornerRadius(half))
+            val from = min(zero, x)
+            val to = maxOf(zero, x)
+            if (to - from > 0.5f) {
+                drawRoundRect(
+                    Brush.horizontalGradient(listOf(Palette.PRI2, Palette.PRI), left, right),
+                    Offset(from, cy - half), Size(to - from, 2 * half), CornerRadius(half))
+            }
+            drawRoundRect(Color(0xFFC9D5EE), Offset(zero - 1.dp.toPx(), cy - 7.dp.toPx()),
+                Size(2.dp.toPx(), 14.dp.toPx()), CornerRadius(1.dp.toPx()))
         }
-        drawRoundRect(Color(0xFFC9D5EE), Offset(zero - 1.dp.toPx(), cy - 7.dp.toPx()),
-            Size(2.dp.toPx(), 14.dp.toPx()), CornerRadius(1.dp.toPx()))
 
-        val r = 16.dp.toPx() * grow
-        // 柔和的蓝色投影：几层渐淡的圆叠出来
-        for (i in 4 downTo 1) {
-            drawCircle(Color(0x143566D6), r + i * 1.6.dp.toPx(), Offset(x, cy + 2.dp.toPx()))
+        val radius = 16.dp
+        Box(
+            Modifier.offset(x = xDp(value) - radius, y = 28.dp - radius).size(radius * 2)
+                .graphicsLayer { scaleX = grow; scaleY = grow }
+                .shadow(if (dragging) 8.dp else 6.dp, CircleShape, false,
+                    Color(0x553566D6), Color(0x883566D6))
+                .background(Palette.WHITE, CircleShape)
+                .border(2.dp, Palette.PRI, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            val label = (if (value > 0) "+" else "") + value
+            Txt(label, if (abs(value) >= 100) 10f else 11f, Palette.INK, bold = true, maxLines = 1)
         }
-        drawCircle(Palette.WHITE, r, Offset(x, cy))
-        drawCircle(Palette.PRI, r - 1.dp.toPx(), Offset(x, cy),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-
-        val label = (if (value > 0) "+" else "") + value
-        val layout = measurer.measure(
-            AnnotatedString(label),
-            TextStyle(color = Palette.INK, fontWeight = FontWeight.Bold,
-                fontSize = if (abs(value) >= 100) 10.sp else 11.sp))
-        drawText(layout, topLeft = Offset(x - layout.size.width / 2f, cy - layout.size.height / 2f))
     }
 }
 
