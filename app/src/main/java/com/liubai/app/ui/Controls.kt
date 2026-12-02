@@ -180,7 +180,7 @@ fun OffsetSlider(
         val r = 16.dp.toPx() * grow
         // 柔和的蓝色投影：几层渐淡的圆叠出来
         for (i in 4 downTo 1) {
-            drawCircle(Color(0x144F7CFF), r + i * 1.6.dp.toPx(), Offset(x, cy + 2.dp.toPx()))
+            drawCircle(Color(0x143566D6), r + i * 1.6.dp.toPx(), Offset(x, cy + 2.dp.toPx()))
         }
         drawCircle(Palette.WHITE, r, Offset(x, cy))
         drawCircle(Palette.PRI, r - 1.dp.toPx(), Offset(x, cy),
@@ -208,11 +208,11 @@ fun PowerButton(
     val shape = RoundedCornerShape(31.dp)
     Box(
         modifier.tap(scale = 0.97f, onClick = onClick)
-            .shadow(8.dp, shape, false, Color(0x404F7CFF), Color(0x884F7CFF))
+            .shadow(8.dp, shape, false, Color(0x403566D6), Color(0x883566D6))
             .clip(shape)
             .background(Brush.linearGradient(
                 listOf(lerp(Palette.PRI2, Palette.WHITE, t), lerp(Palette.PRI, Palette.WHITE, t))))
-            .border(1.5.dp, lerp(Color(0x004F7CFF), Palette.PRI, t), shape),
+            .border(1.5.dp, lerp(Color(0x003566D6), Palette.PRI, t), shape),
         contentAlignment = Alignment.Center,
     ) {
         Txt(if (on) onText else offText, 17f, lerp(Palette.WHITE, Palette.PRI, t),

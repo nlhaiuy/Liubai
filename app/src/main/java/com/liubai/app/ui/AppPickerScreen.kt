@@ -227,7 +227,7 @@ private fun ActionButton(text: String, primary: Boolean, enabled: Boolean, modif
             .tap(enabled = enabled, scale = 0.96f, onClick = onClick)
             .then(if (primary) Modifier else Modifier.softShadow(3.dp, 14.dp))
             .background(if (primary) Palette.PRI_SOFT else Palette.CARD, shape)
-            .then(if (primary) Modifier.border(1.dp, Color(0x334F7CFF), shape) else Modifier),
+            .then(if (primary) Modifier.border(1.dp, Color(0x333566D6), shape) else Modifier),
         contentAlignment = Alignment.Center,
     ) { Txt(text, 14f, if (primary) Palette.PRI else Palette.DIM, bold = true) }
 }
