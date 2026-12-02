@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
@@ -44,6 +45,7 @@ android {
     }
     buildFeatures {
         aidl = true      // Shizuku 用户服务接口
+        compose = true
     }
     lint {
         checkReleaseBuilds = false
@@ -51,6 +53,14 @@ android {
 }
 
 dependencies {
+    // 界面全部用 Compose 自绘（只用 foundation，不引入 Material 组件库）
+    val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
+    implementation(composeBom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.core:core-ktx:1.13.1")
+
     // 可选的精确播放识别：Shizuku 没装 / 没运行时自动退回媒体会话和系统音频
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")

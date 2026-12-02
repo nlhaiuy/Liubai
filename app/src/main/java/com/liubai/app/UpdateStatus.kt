@@ -4,11 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import android.widget.TextView
 import android.widget.Toast
-import com.liubai.app.ui.Ui
 
-/** 主页和“更多设置”共用的更新状态展示。 */
+/** 主页和“更多设置”共用的更新状态。 */
 object UpdateStatus {
     private var shownError = ""
 
@@ -24,18 +22,15 @@ object UpdateStatus {
         Updater.State.IDLE -> Updater.currentName(c) + " · 检查更新 ›"
     }
 
-    fun color(): Int = when (Updater.state) {
-        Updater.State.AVAILABLE, Updater.State.DOWNLOADING, Updater.State.INSTALLING -> Ui.PRI
-        Updater.State.NEED_PERM, Updater.State.ERROR -> Ui.ALERT
-        else -> Ui.DIM
+    fun kind(): HintKind = when (Updater.state) {
+        Updater.State.AVAILABLE, Updater.State.DOWNLOADING, Updater.State.INSTALLING ->
+            HintKind.THEME
+        Updater.State.NEED_PERM, Updater.State.ERROR -> HintKind.ALERT
+        else -> HintKind.NORMAL
     }
 
-    fun bind(view: TextView) {
-        view.text = text(view.context)
-        view.setTextColor(color())
-        view.isEnabled = Updater.state != Updater.State.CHECKING &&
-            Updater.state != Updater.State.DOWNLOADING
-    }
+    val busy: Boolean
+        get() = Updater.state == Updater.State.CHECKING || Updater.state == Updater.State.DOWNLOADING
 
     /** 出错时把原因弹一下，同一条只弹一次。 */
     fun toastError(c: Context) {
