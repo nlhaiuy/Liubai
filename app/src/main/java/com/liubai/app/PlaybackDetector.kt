@@ -27,7 +27,7 @@ object PlaybackDetector {
     private const val TAG = "LiubaiPlay"
     const val SHIZUKU_PKG = "moe.shizuku.privileged.api"
     private const val SHIZUKU_REQ = 1001
-    private const val SHELL_VERSION = 4   // 服务实现换成 Kotlin，升版本让 Shizuku 重启旧服务进程
+    private const val SHELL_VERSION = 5   // 新增 focusDump，升版本让 Shizuku 重启旧服务进程
     private val PLAYER_LINE = Regex("""u/pid:(\d+)/\d+\s+state:(\w+)""")
     private val USAGE = Regex("""usage=(\w+)""")
     private val MEDIA_USAGES = setOf("USAGE_MEDIA", "USAGE_GAME", "USAGE_UNKNOWN", "0", "1", "14")

@@ -7,6 +7,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.view.accessibility.AccessibilityWindowInfo
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
@@ -20,6 +24,8 @@ class AutoAccessibilityService : AccessibilityService() {
     }
     private var receiverRegistered = false
     private var contentEventsOn = true
+    private val handler = Handler(Looper.getMainLooper())
+    private val checkWindows = Runnable { readWindows() }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -58,9 +64,12 @@ class AutoAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString() ?: return
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            scheduleWindowCheck()
+        } else if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             AutoMode.onWindow(this, pkg, event.className)
             trimEventTypes()
+            scheduleWindowCheck()
         } else if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
             !AutoMode.hasForeground) {
             AutoMode.onForeground(this, pkg)
@@ -73,7 +82,8 @@ class AutoAccessibilityService : AccessibilityService() {
         if (!contentEventsOn || !AutoMode.hasForeground) return
         try {
             val info = serviceInfo ?: return
-            info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+            info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                AccessibilityEvent.TYPE_WINDOWS_CHANGED
             serviceInfo = info
             contentEventsOn = false
         } catch (e: Exception) {
@@ -84,6 +94,36 @@ class AutoAccessibilityService : AccessibilityService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         AutoMode.evaluate(this)
+        scheduleWindowCheck()
+    }
+
+    /** 窗口事件很密（弹窗、输入法都会触发），合并成一次再读。 */
+    private fun scheduleWindowCheck() {
+        handler.removeCallbacks(checkWindows)
+        handler.postDelayed(checkWindows, 150)
+    }
+
+    /**
+     * 小窗 / 分屏恢复成全屏时前台软件没变、也没有新窗口，只能靠窗口列表判断：
+     * 取当前获得焦点的应用窗口，看它占没占满屏幕。Shizuku 就绪时再用系统的窗口模式覆盖一次。
+     */
+    private fun readWindows() {
+        try {
+            val apps = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            val win = apps.firstOrNull { it.isActive } ?: apps.firstOrNull { it.isFocused }
+            val root = win?.root
+            val pkg = root?.packageName?.toString()
+            if (win != null && !pkg.isNullOrEmpty()) {
+                val bounds = Rect().also { win.getBoundsInScreen(it) }
+                val screen = ScreenMetrics.raw(this)
+                val full = bounds.width().toLong() * bounds.height() >=
+                    screen.widthPixels.toLong() * screen.heightPixels * 0.8
+                AutoMode.onFocus(this, pkg, full)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "read windows failed", e)
+        }
+        AutoMode.requestFocusCheck(this)
     }
 
     override fun onInterrupt() {}
@@ -94,6 +134,7 @@ class AutoAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(checkWindows)
         serviceGone()
         if (receiverRegistered) {
             runCatching { unregisterReceiver(screenReceiver) }

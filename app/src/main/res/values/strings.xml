@@ -3,5 +3,5 @@
     <string name="tile_label">留白</string>
     <string name="shortcut_short">开关留白</string>
     <string name="shortcut_long">开关留白</string>
-    <string name="accessibility_desc">仅用于识别当前打开的应用，在白名单应用中自动开启留白，不读取屏幕内容。</string>
+    <string name="accessibility_desc">仅用于识别当前打开的应用及其窗口是否占满屏幕（小窗、分屏时不显示），在白名单应用中自动开启留白，不读取屏幕内容。</string>
 </resources>

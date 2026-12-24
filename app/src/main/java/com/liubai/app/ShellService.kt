@@ -28,6 +28,26 @@ class ShellService : IShellService.Stub() {
         ""
     }
 
+    override fun focusDump(): String = try {
+        val p = ProcessBuilder("dumpsys", "activity", "activities").redirectErrorStream(true).start()
+        try {
+            p.inputStream.bufferedReader().useLines { lines ->
+                val out = StringBuilder()
+                for (raw in lines) {
+                    val line = raw.trim()
+                    val keep = (("ResumedActivity" in line) && "ActivityRecord{" in line) ||
+                        (line.startsWith("Task{") && " mode=" in line)
+                    if (keep) out.append(line.take(400)).append('\n')
+                }
+                out.toString()
+            }.also { p.waitFor() }
+        } finally {
+            p.destroy()
+        }
+    } catch (e: Exception) {
+        ""
+    }
+
     override fun grant(what: Int, pkg: String?, component: String?): String {
         if (pkg == null || !SAFE.matches(pkg)) return "bad package"
         val comp = component.orEmpty()

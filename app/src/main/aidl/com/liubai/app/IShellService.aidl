@@ -20,4 +20,10 @@ interface IShellService {
      * path 只接受留白自己外部文件目录下 update 文件夹里的 .apk。成功返回空字符串，失败返回原因。
      */
     String install(String path) = 3;
+
+    /**
+     * 读出当前前台窗口的信息（dumpsys activity activities，已在服务端过滤）：
+     * 栈顶可见的 Activity 行，以及各任务行（含窗口模式 mode=fullscreen / freeform / multi-window）。
+     */
+    String focusDump() = 4;
 }

@@ -11,6 +11,8 @@ import android.provider.Settings
 import android.service.quicksettings.TileService
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * 开关逻辑：
@@ -30,6 +32,12 @@ object AutoMode {
         "com.android.intentresolver")
 
     @Volatile private var foreground = ""
+    /** 前台软件此刻是不是在小窗 / 分屏里（没占满屏幕）：遮罩按全屏算的，这时不显示。 */
+    @Volatile private var floating = false
+    private val focusIo = Executors.newSingleThreadExecutor()
+    private val focusPending = AtomicBoolean(false)
+    private val TOP_ACTIVITY = Regex("""ActivityRecord\{\S+ u\d+ ([\w.$]+)/\S+ t(\d+)""")
+    private val TASK_MODE = Regex("""Task\{\S+ #(\d+) .*? mode=([\w-]+)""")
     @Volatile private var appContext: Context? = null
     /** 启动请求已发出但服务还没 onCreate：只看 running 会漏发停止。 */
     @Volatile private var requested = false
@@ -96,6 +104,7 @@ object AutoMode {
 
     fun onServiceGone(c: Context) {
         foreground = ""
+        floating = false
         evaluate(c)
     }
 
@@ -113,6 +122,54 @@ object AutoMode {
         if (pkg in TRANSIENT || isIme(c, pkg)) return
         foreground = pkg
         evaluate(c)
+    }
+
+    /**
+     * 前台窗口的完整信息：哪个软件，以及它是不是占满屏幕。
+     * 小窗 / 分屏恢复成全屏时没有新窗口出现，靠这里重新判断。
+     */
+    fun onFocus(c: Context, pkg: String, fullscreen: Boolean) {
+        if (pkg.isEmpty() || pkg == c.packageName) return
+        if (pkg == "com.android.systemui" || pkg == "android") return
+        if (pkg in TRANSIENT || isIme(c, pkg)) return
+        val changed = foreground != pkg || floating == fullscreen
+        foreground = pkg
+        floating = !fullscreen
+        if (changed) evaluate(c)
+    }
+
+    /**
+     * Shizuku 就绪时，读系统的前台任务和它的窗口模式（比无障碍的窗口列表更准）。
+     * 异步执行，同时只排一次；读不出来就当没有，不影响无障碍那条路。
+     */
+    fun requestFocusCheck(c: Context) {
+        val shell = PlaybackDetector.connectedShell ?: return
+        if (!isMaster(c) || !isWhitelist(c)) return
+        val app = c.applicationContext
+        if (focusPending.getAndSet(true)) return
+        focusIo.execute {
+            focusPending.set(false)
+            try {
+                val (pkg, fullscreen) = parseFocus(shell.focusDump().orEmpty()) ?: return@execute
+                onFocus(app, pkg, fullscreen)
+            } catch (e: Exception) {
+                Log.w(TAG, "focusDump failed", e)
+            }
+        }
+    }
+
+    private fun parseFocus(text: String): Pair<String, Boolean>? {
+        val lines = text.lines()
+        // topResumedActivity 优先，其次任意 ResumedActivity
+        val top = lines.firstOrNull { "topResumedActivity" in it && TOP_ACTIVITY.containsMatchIn(it) }
+            ?: lines.firstOrNull { TOP_ACTIVITY.containsMatchIn(it) }
+        val m = top?.let { TOP_ACTIVITY.find(it) } ?: return null
+        val pkg = m.groupValues[1]
+        val taskId = m.groupValues[2]
+        val mode = lines.firstNotNullOfOrNull { line ->
+            TASK_MODE.find(line)?.takeIf { it.groupValues[1] == taskId }?.groupValues?.get(2)
+        } ?: return null
+        return pkg to (mode == "fullscreen")
     }
 
     /** 算出该不该显示，和实际状态不一致就开 / 关。 */
@@ -139,7 +196,7 @@ object AutoMode {
         if (!isMaster(c)) return false
         if (!isWhitelist(c)) return true
         val f = foreground
-        if (f.isEmpty() || !isScreenActive(c)) return false
+        if (f.isEmpty() || floating || !isScreenActive(c)) return false
         val land = isLandscape(c)
         if (!land && !c.prefs.getBoolean(Prefs.PORTRAIT, false)) return false
         if (!isSelected(c, f, !land)) return false
